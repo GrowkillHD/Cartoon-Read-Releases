@@ -1,0 +1,53 @@
+name: Publish Cartoon Read APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Private source release tag (for example: v1.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secret
+        env:
+          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+        run: |
+          if [ -z "$SOURCE_REPO_TOKEN" ]; then
+            echo "::error::Add a SOURCE_REPO_TOKEN repository secret with read access to GrowkillHD/Cartoon-Read."
+            exit 1
+          fi
+
+      - name: Download APKs and release notes from private source
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p dist
+          gh release download "$TAG" \
+            --repo GrowkillHD/Cartoon-Read \
+            --pattern '*.apk' \
+            --dir dist
+          test -n "$(find dist -maxdepth 1 -type f -name '*.apk' -print -quit)" || {
+            echo "::error::The selected private release contains no APK assets."
+            exit 1
+          }
+          gh release view "$TAG" --repo GrowkillHD/Cartoon-Read --json name,body > source-release.json
+          jq -r '.name // "Cartoon Read Release"' source-release.json > release-title.txt
+          jq -r '.body // "Cartoon Read APK release."' source-release.json > release-notes.md
+
+      - name: Publish APKs to the public release repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$(cat release-title.txt)" \
+            --notes-file release-notes.md
