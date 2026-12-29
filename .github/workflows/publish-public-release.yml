@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Private source release tag (for example: v1.1.0)"
+        description: "Private source release tag (for example: v1.1.0 or 1.1.0)"
         required: true
         type: string
 
@@ -24,20 +24,36 @@ jobs:
             exit 1
           fi
 
+      - name: Normalize source release tag
+        id: normalize
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          tag="${TAG_INPUT#refs/tags/}"
+          if [[ "$tag" != v* ]]; then
+            tag="v$tag"
+          fi
+          echo "Using private release tag: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Download APKs and release notes from private source
         env:
           GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.normalize.outputs.tag }}
         run: |
           mkdir -p dist
           gh release download "$TAG" \
             --repo GrowkillHD/Cartoon-Read \
             --pattern '*.apk' \
             --dir dist
-          test -n "$(find dist -maxdepth 1 -type f -name '*.apk' -print -quit)" || {
-            echo "::error::The selected private release contains no APK assets."
+
+          apk_count="$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)"
+          if [ "$apk_count" -eq 0 ]; then
+            echo "::error::The selected private release ($TAG) contains no APK assets."
             exit 1
-          }
+          fi
+          echo "Downloaded $apk_count APK file(s) from $TAG."
+
           gh release view "$TAG" --repo GrowkillHD/Cartoon-Read --json name,body > source-release.json
           jq -r '.name // "Cartoon Read Release"' source-release.json > release-title.txt
           jq -r '.body // "Cartoon Read APK release."' source-release.json > release-notes.md
@@ -45,9 +61,17 @@ jobs:
       - name: Publish APKs to the public release repository
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.normalize.outputs.tag }}
         run: |
-          gh release create "$TAG" dist/*.apk \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "$(cat release-title.txt)" \
-            --notes-file release-notes.md
+          title="$(cat release-title.txt)"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Public release $TAG already exists; replacing matching APK assets."
+            gh release upload "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "$title" --notes-file release-notes.md
+          else
+            gh release create "$TAG" dist/*.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$title" \
+              --notes-file release-notes.md
+          fi
