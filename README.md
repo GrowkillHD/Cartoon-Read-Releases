@@ -1,10 +1,20 @@
 # Cartoon Read
 
+<p align="center">
+  <img src="assets/cartoon-read-mascot.svg" alt="Original Cartoon Read mascot" width="132" />
+</p>
+
 **A free Android manga and comic reader by GrowkillHD.**
 
 Cartoon Read is an independently maintained Android reading app built on the [Mihon](https://github.com/mihonapp/mihon) project. It keeps Mihon's extension-based approach to discovering and reading manga while adding Cartoon Read branding, visual customization, and its own release/update experience.
 
 > Cartoon Read is not affiliated with or endorsed by the Mihon team. The app does not bundle comics or guarantee the availability of any third-party source.
+
+## App preview
+
+![Cartoon Read app preview — illustrative UI concept](docs/cartoon-read-preview.svg)
+
+<sub>This is an illustrative UI concept based on Cartoon Read's actual feature structure and branding, not a screenshot captured from a running build. The app's appearance can vary with the selected theme.</sub>
 
 ## Download
 
