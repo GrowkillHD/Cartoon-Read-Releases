@@ -7,11 +7,6 @@ on:
         description: "Private source release tag (for example: v1.1.0 or 1.1.0)"
         required: true
         type: string
-  push:
-    branches:
-      - main
-    paths:
-      - .github/publish-v1.1.0.trigger
 
 permissions:
   contents: write
@@ -32,7 +27,7 @@ jobs:
       - name: Normalize source release tag
         id: normalize
         env:
-          TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || 'v1.1.0' }}
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
           tag="${TAG_INPUT#refs/tags/}"
           if [[ "$tag" != v* ]]; then
