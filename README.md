@@ -18,7 +18,7 @@ Cartoon Read is an independently maintained Android reading app built on the [Mi
 
 ## Download
 
-Public APK releases will be published in this repository's **[Releases](https://github.com/GrowkillHD/Cartoon-Read-Releases/releases)** section.
+Download the latest APK from this repository's **[Releases](https://github.com/GrowkillHD/Cartoon-Read-Releases/releases)** section. The latest published version is **v1.1.0**.
 
 **Current app version:** 1.1.0
 
