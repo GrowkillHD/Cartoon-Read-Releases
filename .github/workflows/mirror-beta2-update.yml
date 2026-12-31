@@ -5,12 +5,13 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/mirror-beta2-update.yml"
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       source_tag:
-        description: "Published Beta 2 release tag to mirror (for example beta2-v1.2.1)"
-        required: true
-        default: "beta2-v1.2.1"
+        description: "Optional Beta 2 release tag to mirror (for example beta2-v1.2.1). Leave blank to mirror the newest release."
+        required: false
         type: string
 
 permissions:
@@ -23,23 +24,51 @@ concurrency:
 jobs:
   mirror:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Validate source release tag
+      - name: Select and validate source release
         id: source
         env:
-          SOURCE_TAG_INPUT: ${{ inputs.source_tag || 'beta2-v1.2.1' }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TAG_INPUT: ${{ inputs.source_tag || '' }}
         run: |
           set -euo pipefail
-          if [[ ! "$SOURCE_TAG_INPUT" =~ ^beta2-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "::error::Expected a Beta 2 tag such as beta2-v1.2.1."
+          source_tag="$SOURCE_TAG_INPUT"
+          if [ -z "$source_tag" ]; then
+            source_tag="$(gh api repos/GrowkillHD/Cartoon-Read-Beta/releases?per_page=30 \
+              --jq '[.[] | select(.draft == false and (.tag_name | test("^beta2-v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | first | .tag_name')"
+          fi
+          if [[ ! "$source_tag" =~ ^beta2-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Expected a Beta 2 tag such as beta2-v1.2.1; received '$source_tag'."
             exit 1
           fi
           version="${BASH_REMATCH[1]}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$SOURCE_TAG_INPUT" >> "$GITHUB_OUTPUT"
+          echo "tag=$source_tag" >> "$GITHUB_OUTPUT"
 
-      - name: Download the published Beta 2 APKs
+      - name: Compare source and compatibility assets
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TAG: ${{ steps.source.outputs.tag }}
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          source_json="$(gh api "repos/GrowkillHD/Cartoon-Read-Beta/releases/tags/$SOURCE_TAG")"
+          source_assets="$(jq -cS '[.assets[] | {name, digest}] | sort_by(.name)' <<< "$source_json")"
+          target_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" 2>/dev/null || true)"
+          if [ -n "$target_json" ]; then
+            target_assets="$(jq -cS '[.assets[] | {name, digest}] | sort_by(.name)' <<< "$target_json")"
+            if [ "$source_assets" = "$target_assets" ] && [ "$(jq '.assets | length' <<< "$source_json")" -eq 3 ]; then
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              echo "Compatibility assets already match Beta 2 $VERSION."
+              exit 0
+            fi
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Download and verify the published Beta 2 APKs
+        if: steps.compare.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_TAG: ${{ steps.source.outputs.tag }}
@@ -65,6 +94,7 @@ jobs:
           sha256sum dist/*.apk
 
       - name: Publish compatibility release
+        if: steps.compare.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.source.outputs.version }}
