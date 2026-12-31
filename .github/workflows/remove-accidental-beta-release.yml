@@ -1,0 +1,30 @@
+name: Remove accidentally mirrored beta release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/remove-accidental-beta-release.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Remove beta release and tag from official repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.2.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete v1.2.1 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          else
+            echo "No v1.2.1 release remains in the official repository."
+          fi
+          if gh release view v1.2.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::The accidental beta release still exists."
+            exit 1
+          fi
+          echo "Verified: v1.2.1 is no longer published in the official repository."
