@@ -1,6 +1,10 @@
 name: Mirror Beta 2 APKs to legacy update channel
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mirror-beta2-update.yml"
   workflow_dispatch:
     inputs:
       source_tag:
@@ -24,7 +28,7 @@ jobs:
       - name: Validate source release tag
         id: source
         env:
-          SOURCE_TAG_INPUT: ${{ inputs.source_tag }}
+          SOURCE_TAG_INPUT: ${{ inputs.source_tag || 'beta2-v1.2.1' }}
         run: |
           set -euo pipefail
           if [[ ! "$SOURCE_TAG_INPUT" =~ ^beta2-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
