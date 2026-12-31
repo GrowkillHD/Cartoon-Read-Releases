@@ -41,19 +41,21 @@ These screenshots were captured directly from the **Cartoon Read v1.1.0 Android 
 
 ## Download
 
-Download the latest APK from this repository's **[Releases](https://github.com/GrowkillHD/Cartoon-Read-Releases/releases)** section. The latest published version is **v1.1.0**.
+Download the latest APK from this repository's **[Releases](https://github.com/GrowkillHD/Cartoon-Read-Releases/releases)** section. **Latest official release: v1.2.0 — December 31, 2026.**
 
-**Current app version:** 1.1.0
+**Current app version:** 1.2.0
 
 When a public release is available, choose the APK that matches your device:
 
 | APK | Intended devices |
 | --- | --- |
-| `arm64-v8a` | Most modern Android phones and tablets (64-bit ARM) |
-| `armeabi-v7a` | Older 32-bit ARM devices |
-| `universal` | Broad device compatibility; larger download |
+| `CartoonRead-1.2.0-arm64-v8a.apk` | Most modern Android phones and tablets (64-bit ARM) |
+| `CartoonRead-1.2.0-armeabi-v7a.apk` | Older 32-bit ARM devices |
+| `Cartoon-Read-Official-v1.2.0.apk` | Universal APK for broad device compatibility; larger download |
 
-If you are unsure, most modern Android devices should use **arm64-v8a**. Do not install multiple variants over one another.
+If you are unsure, most modern Android devices should use **arm64-v8a**. The universal APK is the easiest single-file option but is larger. Do not install multiple variants over one another.
+
+**Updating from Cartoon Read 1.1.0:** install the v1.2.0 APK over your existing app. The official package ID and production signing key are preserved, so Android can update the app in place without uninstalling it or clearing your data.
 
 ## Features
 
