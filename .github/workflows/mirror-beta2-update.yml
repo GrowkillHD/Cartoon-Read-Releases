@@ -1,0 +1,92 @@
+name: Mirror Beta 2 APKs to legacy update channel
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: "Published Beta 2 release tag to mirror (for example beta2-v1.2.1)"
+        required: true
+        default: "beta2-v1.2.1"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cartoon-read-legacy-update-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Validate source release tag
+        id: source
+        env:
+          SOURCE_TAG_INPUT: ${{ inputs.source_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SOURCE_TAG_INPUT" =~ ^beta2-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Expected a Beta 2 tag such as beta2-v1.2.1."
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$SOURCE_TAG_INPUT" >> "$GITHUB_OUTPUT"
+
+      - name: Download the published Beta 2 APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "$SOURCE_TAG" \
+            --repo GrowkillHD/Cartoon-Read-Beta \
+            --pattern 'CartoonRead-Beta2-*.apk' \
+            --dir dist
+
+          for abi in arm64-v8a armeabi-v7a universal; do
+            count="$(find dist -maxdepth 1 -type f -name "*-$abi.apk" | wc -l)"
+            if [ "$count" -ne 1 ]; then
+              echo "::error::Expected exactly one $abi APK, found $count."
+              exit 1
+            fi
+          done
+          if [ "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -ne 3 ]; then
+            echo "::error::The source release must contain exactly three APKs."
+            exit 1
+          fi
+          sha256sum dist/*.apk
+
+      - name: Publish compatibility release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          title="Cartoon Read Beta 2 $VERSION"
+          notes_file="$(mktemp)"
+          cat > "$notes_file" <<EOF
+          Compatibility update release for existing Cartoon Read Beta 2 installations.
+
+          These are the same signed APKs published in [Beta 2 $VERSION](https://github.com/GrowkillHD/Cartoon-Read-Beta/releases/tag/beta2-v$VERSION). This release is mirrored here because older app versions check this repository for updates.
+
+          Choose the APK matching your device architecture:
+          - arm64-v8a: most modern Android devices
+          - armeabi-v7a: older 32-bit ARM devices
+          - universal: broad compatibility, larger download
+
+          EOF
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --title "$title" --notes-file "$notes_file" \
+              --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" dist/*.apk --title "$title" \
+              --notes-file "$notes_file" --latest --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,isDraft,assets
