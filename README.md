@@ -45,7 +45,7 @@ Download the latest APK from this repository's **[Releases](https://github.com/G
 
 **Current app version:** 1.2.0
 
-When a public release is available, choose the APK that matches your device:
+Choose the APK that matches your device:
 
 | APK | Intended devices |
 | --- | --- |
