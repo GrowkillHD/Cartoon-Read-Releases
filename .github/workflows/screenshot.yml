@@ -29,7 +29,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p apk
-          gh release download -R GrowkillHD/Cartoon-Read-Releases --pattern '*universal*.apk' --dir apk
+          gh release download -R GrowkillHD/Cartoon-Read-Releases --pattern '*Official*.apk' --dir apk
           test -n "$(find apk -maxdepth 1 -name '*.apk' -print -quit)"
           cp "$(find apk -maxdepth 1 -name '*.apk' -print -quit)" app.apk
 
