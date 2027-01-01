@@ -272,8 +272,14 @@ jobs:
               need(d(text=FIRST), f"real MangaDex series: {FIRST}")
 
           def details():
-              open_source()
+              # Open from Library: from Browse the description starts expanded
+              # and pushes the chapter list off the screen.
+              fresh()
               tap(FIRST)
+              for _ in range(4):
+                  if d(textContains="Chapter 1").wait(timeout=8):
+                      return
+                  d.swipe_ext("up", scale=0.6)
               need(d(textContains="Chapter 1"), "the downloaded real chapter")
 
           def reader():
