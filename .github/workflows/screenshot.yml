@@ -1,0 +1,196 @@
+name: App screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install uiautomator2==3.11.2 pillow
+
+      - name: Download the latest APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R GrowkillHD/Cartoon-Read-Releases -p '*Official*.apk' -p '*universal*.apk' -D apk
+          cp "$(ls apk/*.apk | head -n 1)" app.apk
+
+      - name: Write the screenshot script
+        run: |
+          cat > shots.py <<'EOF'
+          import json, pathlib, subprocess, sys, time
+          import uiautomator2 as u2
+          from PIL import Image, ImageDraw, ImageFont
+
+          PKG = "app.cartoonread"
+          APP = f"/data/data/{PKG}"
+          PREFS = f"{APP}/shared_prefs/{PKG}_preferences.xml"
+          OUT = pathlib.Path("screenshots"); OUT.mkdir(exist_ok=True)
+          TITLES = {"Clockwork Fox": (150, 95, 20), "Ember Garden": (140, 45, 40),
+                    "Moon Courier": (40, 50, 120), "Paper Dragon": (90, 40, 110),
+                    "Skyward Bakery": (35, 105, 60), "Tide Watchers": (20, 100, 115)}
+
+          def adb(*args):
+              subprocess.run(["adb", *args], check=True)
+
+          def make_sample_comics():
+              for n, (title, color) in enumerate(TITLES.items()):
+                  base = pathlib.Path("seed/local") / title
+                  base.mkdir(parents=True, exist_ok=True)
+                  cover = Image.new("RGB", (600, 900), color)
+                  g = ImageDraw.Draw(cover)
+                  for y in range(900):
+                      g.line([(0, y), (600, y)], fill=tuple(min(255, v + y // 9) for v in color))
+                  x = 150 + n * 55
+                  g.ellipse([x - 90, 110, x + 90, 290], fill=(255, 236, 190))
+                  g.polygon([(0, 900), (0, 640), (220, 420 + n * 25), (600, 700), (600, 900)],
+                            fill=tuple(v // 2 for v in color))
+                  g.ellipse([255, 500, 345, 590], fill="white")
+                  g.rounded_rectangle([265, 585, 335, 730], 30, fill="white")
+                  cover.save(base / "cover.jpg")
+                  (base / "details.json").write_text(json.dumps({
+                      "title": title, "author": "Sample", "genre": ["Adventure", "Comedy"],
+                      "description": "A made-up comic that shows how the app looks.", "status": 1}))
+                  for chapter in (1, 2, 3):
+                      folder = base / f"Chapter {chapter}"
+                      folder.mkdir(exist_ok=True)
+                      page = Image.new("RGB", (800, 1200), "white")
+                      p = ImageDraw.Draw(page)
+                      lines = ["Special delivery!", "Is that for me?", "Only one way to find out."]
+                      for i, line in enumerate(lines):
+                          top = 20 + i * 393
+                          p.rectangle([20, top, 780, top + 373], outline="black", width=8,
+                                      fill=tuple(min(255, v + 70 + i * 30) for v in color))
+                          who = 180 if i % 2 == 0 else 620
+                          p.ellipse([who - 60, top + 150, who + 60, top + 270], fill="white", outline="black", width=6)
+                          for eye in (who - 22, who + 22):
+                              p.ellipse([eye - 7, top + 195, eye + 7, top + 215], fill="black")
+                          p.rounded_rectangle([who - 55, top + 268, who + 55, top + 365], 25,
+                                              fill="white", outline="black", width=6)
+                          p.rounded_rectangle([150, top + 25, 650, top + 115], 40, fill="white", outline="black", width=5)
+                          p.text((400, top + 70), line, fill="black", anchor="mm", font=ImageFont.load_default(34))
+                      page.save(folder / "001.png")
+
+          def fix_owner():
+              adb("shell", f"chown -R $(stat -c %u:%g {APP}) {APP} && restorecon -R {APP}")
+
+          def install():
+              adb("root"); adb("wait-for-device")
+              adb("install", "-g", "app.apk")
+              adb("shell", f"mkdir -p {APP}/files/store {APP}/shared_prefs")
+              adb("push", "seed/local", f"{APP}/files/store/")
+              pathlib.Path("prefs.xml").write_text(f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+          <map>
+              <string name="__APP_STATE_storage_dir">file://{APP}/files/store</string>
+              <boolean name="__APP_STATE_onboarding_complete" value="true" />
+              <string name="pref_app_theme">MIDNIGHT_AURORA</string>
+              <string name="pref_theme_mode_key">DARK</string>
+              <boolean name="reader_navigation_overlay_new_user" value="false" />
+              <boolean name="reader_navigation_overlay_on_start" value="false" />
+              <boolean name="pref_show_reading_mode" value="false" />
+          </map>
+          """)
+              adb("push", "prefs.xml", PREFS)
+              fix_owner()
+
+          make_sample_comics()
+          install()
+          d = u2.connect()
+
+          def fresh():
+              d.app_start(PKG, stop=True)
+              d(text="Library").wait(timeout=60)
+              time.sleep(8)  # let the startup animation finish
+
+          def need(element, what):
+              if not element.wait(timeout=30):
+                  raise RuntimeError(f"could not find {what}")
+              return element
+
+          def tap(label):
+              need(d(text=label), label).click()
+
+          def open_source():
+              fresh(); tap("Browse"); tap("Local source")
+              need(d(text="Clockwork Fox"), "the sample comics")
+
+          def details():
+              open_source(); tap("Clockwork Fox")
+              need(d(textContains="Chapter 1"), "the chapter list")
+
+          def reader():
+              details(); d(textContains="Chapter 1").click(); time.sleep(5)
+
+          def library():
+              open_source()
+              for title in TITLES:
+                  if not d(text=title).exists:
+                      d.swipe_ext("up", scale=0.6); time.sleep(1)
+                  if d(text=title).exists:
+                      d(text=title).long_click(); time.sleep(2)
+              fresh()
+              need(d(text="Clockwork Fox"), "comics in the library")
+
+          def more():
+              fresh(); tap("More")
+
+          def appearance():
+              more(); tap("Settings"); tap("Appearance")
+
+          def about():
+              more(); tap("About")
+
+          def sakura():
+              d.app_stop(PKG)
+              adb("shell", f"sed -i 's/MIDNIGHT_AURORA/SAKURA_BLOOM/; s/>DARK</>LIGHT</' {PREFS}")
+              fix_owner()
+              fresh()
+
+          failed = []
+          for name, action in [("01-source", open_source), ("02-title", details), ("03-reader", reader),
+                               ("04-library", library), ("05-more", more), ("06-themes", appearance),
+                               ("07-about", about), ("08-sakura-library", sakura)]:
+              try:
+                  action()
+                  time.sleep(3)
+                  d.screenshot(str(OUT / f"{name}.png"))
+                  print("OK", name)
+              except Exception as error:
+                  failed.append(name)
+                  print("FAILED", name, error)
+                  d.screenshot(str(OUT / f"debug-{name}.png"))
+                  (OUT / f"debug-{name}.xml").write_text(d.dump_hierarchy())
+          sys.exit(f"These steps failed: {failed}" if failed else 0)
+          EOF
+
+      - name: Take screenshots in an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          script: python shots.py
+
+      - name: Save the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
