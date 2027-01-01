@@ -1,7 +1,7 @@
 # Cartoon Read
 
 <p align="center">
-  <img src="assets/cartoon-read-mascot.svg" alt="Original Cartoon Read mascot" width="132" />
+  <img src="assets/cartoon-read-app-icon.svg" alt="Cartoon Read app icon featuring its purple-haired mascot" width="132" />
 </p>
 
 **A free Android manga and comic reader by GrowkillHD.**
@@ -12,33 +12,32 @@ Cartoon Read is an independently maintained Android reading app built on the [Mi
 
 ## Real app screenshots
 
-These screenshots were captured directly from the **Cartoon Read v1.1.0 Android 14 emulator test**. They show the running application, not generated mockups. The series details and reader examples use the **Asura Scans extension** installed through the preconfigured Keiyoushi extension store.
+These screenshots show the Cartoon Read Android interface across the Library, Browse, More, series details, and chapter reader screens. They are real app captures rather than mockups. The series details and reader examples display content supplied by a configured manga source; Cartoon Read does not bundle or host comic content.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/02-series-asura-scans.png" width="210" alt="Real Cartoon Read series details showing Solo Max-Level Newbie from Asura Scans" /></td>
-    <td align="center"><img src="docs/screenshots/03-reader-asura-scans.png" width="210" alt="Real Cartoon Read chapter reader displaying a chapter from Asura Scans" /></td>
-    <td align="center"><img src="docs/screenshots/01-extension-stores-keiyoushi.png" width="210" alt="Real Cartoon Read extension stores page with Keiyoushi configured" /></td>
+    <td align="center"><img src="docs/screenshots/01-library.webp" width="180" alt="Cartoon Read Library screen showing manga covers in a three-column grid with bottom navigation" /></td>
+    <td align="center"><img src="docs/screenshots/02-browse-sources.webp" width="180" alt="Browse screen showing pinned manga sources with language labels and Latest shortcuts" /></td>
+    <td align="center"><img src="docs/screenshots/03-more.webp" width="180" alt="More screen with the Cartoon Read mascot, download queue, categories, statistics, data and storage, settings, and About options" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>Series details · Asura Scans</sub></td>
-    <td align="center"><sub>Chapter reader · Asura Scans</sub></td>
-    <td align="center"><sub>Preconfigured Keiyoushi store</sub></td>
+    <td align="center"><sub>Library · manga cover grid</sub></td>
+    <td align="center"><sub>Browse · pinned sources</sub></td>
+    <td align="center"><sub>More · app tools and settings</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/04-favorite-cover-border.png" width="210" alt="Real Cartoon Read series details showing the gold favorite cover border" /></td>
-    <td align="center"><img src="docs/screenshots/05-more.png" width="210" alt="Real Cartoon Read More screen with the original Cartoon Read mascot and app options" /></td>
-    <td align="center"><img src="docs/screenshots/06-about-v1.1.0.png" width="210" alt="Real Cartoon Read About screen showing version 1.1.0 and creator attribution" /></td>
+    <td align="center"><img src="docs/screenshots/04-series-details.webp" width="180" alt="Solo Max-Level Newbie series details with synopsis, metadata, genres, and chapter list" /></td>
+    <td align="center"><img src="docs/screenshots/05-chapter-reader.webp" width="180" alt="Solo Max-Level Newbie chapter reader with full-screen artwork, reading progress, and navigation controls" /></td>
+    <td></td>
   </tr>
   <tr>
-    <td align="center"><sub>Favorite cover border</sub></td>
-    <td align="center"><sub>More and app navigation</sub></td>
-    <td align="center"><sub>About · v1.1.0</sub></td>
+    <td align="center"><sub>Series details · Solo Max-Level Newbie</sub></td>
+    <td align="center"><sub>Reader · chapter navigation</sub></td>
+    <td></td>
   </tr>
 </table>
 
-<sub>Captured on an Android 14 (API 34) emulator from the private repository's successful v1.1.0 device-test run. Third-party series artwork and chapter pages are supplied by their extension/source providers; Cartoon Read does not bundle or host that comic content. The app's appearance can vary with the selected theme and device settings.</sub>
-
+<sub>App captures from Cartoon Read on Android. Manga titles, covers, chapter artwork, and metadata are supplied by third-party sources/extensions; Cartoon Read does not bundle or host comic content. Availability and presentation can vary by source, theme, and device.</sub>
 ## Download
 
 Download the latest APK from this repository's **[Releases](https://github.com/GrowkillHD/Cartoon-Read-Releases/releases)** section. **Latest official release: v1.1.0 — December 29, 2026.**
