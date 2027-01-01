@@ -34,58 +34,191 @@ jobs:
       - name: Write the screenshot script
         run: |
           cat > shots.py <<'EOF'
-          import json, pathlib, subprocess, sys, time
+          import json, pathlib, random, subprocess, sys, time
           import uiautomator2 as u2
-          from PIL import Image, ImageDraw, ImageFont
+          from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
           PKG = "app.cartoonread"
           APP = f"/data/data/{PKG}"
           PREFS = f"{APP}/shared_prefs/{PKG}_preferences.xml"
           OUT = pathlib.Path("screenshots"); OUT.mkdir(exist_ok=True)
-          TITLES = {"Clockwork Fox": (150, 95, 20), "Ember Garden": (140, 45, 40),
-                    "Moon Courier": (40, 50, 120), "Paper Dragon": (90, 40, 110),
-                    "Skyward Bakery": (35, 105, 60), "Tide Watchers": (20, 100, 115)}
-
           def adb(*args):
               subprocess.run(["adb", *args], check=True)
 
+
+          TITLES = {  # sky top, sky bottom, glow (one-word names: spaces break cover paths)
+              "Moonblade": ((8, 10, 40), (70, 50, 150), (140, 190, 255)),
+              "Emberheart": ((30, 5, 10), (190, 60, 30), (255, 170, 60)),
+              "Tidecaller": ((3, 20, 40), (20, 130, 140), (120, 255, 230)),
+              "Nightbloom": ((20, 5, 35), (140, 40, 120), (255, 130, 220)),
+              "Starforged": ((5, 5, 15), (40, 70, 110), (255, 225, 130)),
+              "Wyrmborn": ((5, 20, 12), (60, 110, 60), (190, 255, 120))}
+          INK = (8, 6, 14)
+
+          def font(size):
+              try:
+                  return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", size)
+              except OSError:
+                  return ImageFont.load_default(size)
+
+          def glow(img, draw_fn, color, blur):
+              layer = Image.new("RGBA", img.size)
+              draw_fn(ImageDraw.Draw(layer), color + (255,))
+              img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur)))
+              draw_fn(ImageDraw.Draw(img), color + (255,))
+
+          def scene(w, h, palette, seed):
+              top, bottom, light = palette
+              rng = random.Random(seed)
+              img = Image.new("RGBA", (w, h))
+              d = ImageDraw.Draw(img)
+              for y in range(h):
+                  t = y / h
+                  d.line([(0, y), (w, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,))
+              for _ in range(140):
+                  x, y, r = rng.randrange(w), rng.randrange(h // 2), rng.choice([1, 2, 2, 4])
+                  d.ellipse([x, y, x + r, y + r], fill=(255, 255, 255, 200))
+              mx, my, r = w * (0.65 if seed % 2 else 0.35), h * 0.40, w * 0.27
+              glow(img, lambda g, c: g.ellipse([mx - r, my - r, mx + r, my + r], fill=c), light, w // 18)
+              d = ImageDraw.Draw(img)
+              for depth, level in enumerate((0.66, 0.76)):
+                  shade = tuple(int(c * (0.45 - depth * 0.22)) for c in bottom) + (255,)
+                  if seed % 3 == 0:  # city
+                      x = 0
+                      while x < w:
+                          bw, top_y = rng.randint(w // 14, w // 7), h * level - rng.randint(0, h // 8)
+                          d.rectangle([x, top_y, x + bw, h], fill=shade)
+                          for _ in range(5):
+                              wx, wy = x + rng.randrange(bw), top_y + rng.randrange(20, h // 6)
+                              d.rectangle([wx, wy, wx + 6, wy + 10], fill=light + (170,))
+                          x += bw + 4
+                  else:  # mountains
+                      pts = [(0, h)] + [(i * w / 8, h * level - rng.randint(0, h // 9)) for i in range(9)] + [(w, h)]
+                      d.polygon(pts, fill=shade)
+              return img
+
+          def hero(img, palette, seed):
+              light = palette[2]
+              w, h = img.size
+              s, cx, base = w / 1000, w * 0.5, h * 1.02
+              flip = -1 if seed % 2 else 1
+              def P(*pts):
+                  return [(cx + flip * x * s, base + y * s) for x, y in pts]
+              def blade(g, c):
+                  g.line(P((150, -420), (430, -1060)), fill=c, width=int(16 * s))
+                  g.polygon(P((425, -1040), (465, -1140), (440, -1035)), fill=c)
+              def orb(g, c):
+                  x, y = P((290, -520))[0]
+                  g.ellipse([x - 75 * s, y - 75 * s, x + 75 * s, y + 75 * s], fill=c)
+              def twin(g, c):
+                  blade(g, c)
+                  g.line(P((-150, -420), (-430, -1060)), fill=c, width=int(16 * s))
+              if seed != 5:
+                  glow(img, orb if seed in (2, 3) else twin if seed == 4 else blade, light, int(22 * s))
+              def body(g, c, grow=0):
+                  cape = P((-60, -640), (-210, -520), (-440, -160), (-300, -210), (-330, 0), (-150, -90),
+                           (-40, 0), (120, 0), (210, -190), (150, -470), (90, -640))
+                  hair = P((-95, -760), (-210, -700), (-120, -730), (-260, -600), (-100, -680), (-80, -640),
+                           (60, -650), (95, -730), (120, -690), (100, -800), (140, -790), (60, -860),
+                           (40, -895), (10, -855), (-60, -880), (-55, -840), (-140, -835))
+                  arm = P((60, -600), (175, -460), (140, -405), (30, -500))
+                  wing = [(-60, -600), (-300, -1000), (-520, -1080), (-430, -860), (-510, -700),
+                          (-330, -720), (-340, -500), (-180, -560)]
+                  extra = []
+                  if seed in (2, 3):  # long hair
+                      extra = [P((-50, -790), (-190, -640), (-170, -470), (-300, -340), (-120, -420), (-60, -560), (0, -700))]
+                  if seed == 5:  # wings
+                      extra = [P(*wing), P(*[(-x, y) for x, y in wing])]
+                  for poly in extra + [cape, arm, hair]:
+                      g.polygon(poly, fill=c)
+                  (x0, y0), (x1, y1) = P((-85, -805), (85, -635))
+                  g.ellipse([min(x0, x1), y0, max(x0, x1), y1], fill=c)
+              rim = Image.new("RGBA", img.size)
+              body(ImageDraw.Draw(rim), light + (255,))
+              img.alpha_composite(rim.filter(ImageFilter.GaussianBlur(int(14 * s))))
+              d = ImageDraw.Draw(img)
+              body(d, INK + (255,))
+              for ex in (5, 55):
+                  glow(img, lambda g, c: g.polygon(P((ex - 18, -728), (ex + 18, -740), (ex + 10, -720)), fill=c),
+                       light, int(8 * s))
+              rng = random.Random(seed + 9)
+              d = ImageDraw.Draw(img)
+              for _ in range(60):
+                  x, y, r = rng.randrange(w), rng.randrange(h // 3, h), rng.randint(2, int(9 * s) + 2)
+                  d.ellipse([x, y, x + r, y + r], fill=light + (210,))
+
+          def eyes(w, h, palette):
+              light = palette[2]
+              img = Image.new("RGBA", (w, h), (226, 190, 172, 255))
+              d = ImageDraw.Draw(img)
+              for cx in (w * 0.3, w * 0.7):
+                  cy, ew, eh = h * 0.58, w * 0.13, h * 0.12
+                  shape = [(cx - ew, cy), (cx - ew * 0.4, cy - eh), (cx + ew * 0.6, cy - eh * 0.8),
+                           (cx + ew, cy - eh * 0.1), (cx + ew * 0.4, cy + eh * 0.8), (cx - ew * 0.5, cy + eh * 0.7)]
+                  d.polygon(shape, fill=(255, 250, 250, 255))
+                  glow(img, lambda g, c: g.ellipse([cx - eh, cy - eh, cx + eh, cy + eh * 0.8], fill=c), light, 14)
+                  d = ImageDraw.Draw(img)
+                  d.ellipse([cx - eh * 0.35, cy - eh * 0.5, cx + eh * 0.35, cy + eh * 0.3], fill=INK)
+                  d.ellipse([cx - eh * 0.6, cy - eh * 0.7, cx - eh * 0.2, cy - eh * 0.3], fill="white")
+                  d.line(shape[:4], fill=INK, width=int(h * 0.028), joint="curve")
+                  d.line([(cx - ew, cy - eh * 2.1), (cx + ew, cy - eh * 1.6)], fill=INK, width=int(h * 0.025))
+              rng = random.Random(4)
+              x = -40
+              while x < w:
+                  tip = h * rng.uniform(0.15, 0.48)
+                  d.polygon([(x, 0), (x + w * 0.16, 0), (x + rng.randint(-40, 90), tip)], fill=INK)
+                  x += w * 0.09
+              return img
+
+          def cover(title, n):
+              palette = TITLES[title]
+              img = scene(1200, 1800, palette, n)
+              hero(img, palette, n)
+              d = ImageDraw.Draw(img)
+              size = 190
+              while d.textlength(title.upper(), font=font(size)) > 1060:
+                  size -= 6
+              d.text((600, 330), title.upper(), font=font(size), anchor="mm", fill="white",
+                     stroke_width=12, stroke_fill=INK)
+              return img.convert("RGB").resize((600, 900), Image.LANCZOS)
+
+          def bubble(d, x, y, text):
+              f = font(30)
+              half = d.textlength(text, font=f) / 2 + 36
+              d.ellipse([x - half - 14, y - 52, x + half + 14, y + 52], fill="white", outline=INK, width=4)
+              d.text((x, y), text, font=f, fill=INK, anchor="mm")
+
+          def page(title, n, lines):
+              palette = TITLES[title]
+              out = Image.new("RGB", (800, 1734), "black")
+              wide = scene(800, 560, palette, n)
+              action = scene(800, 760, palette, n + 2)
+              hero(action, palette, n)
+              for y, panel in ((0, wide), (574, eyes(800, 386, palette)), (974, action)):
+                  out.paste(panel.convert("RGB"), (0, y))
+              d = ImageDraw.Draw(out)
+              bubble(d, 360, 90, lines[0])
+              bubble(d, 500, 905, lines[1])
+              bubble(d, 260, 1064, lines[2])
+              return out
+
+          STORY = [("They said the gate was sealed.", "Then why is it open?", "Stay behind me."),
+                   ("Something followed us here.", "I can feel it too.", "Then we fight."),
+                   ("Is this the end?", "No.", "This is only the start.")]
+
           def make_sample_comics():
-              for n, (title, color) in enumerate(TITLES.items()):
+              for n, title in enumerate(TITLES):
                   base = pathlib.Path("seed/local") / title
                   base.mkdir(parents=True, exist_ok=True)
-                  cover = Image.new("RGB", (600, 900), color)
-                  g = ImageDraw.Draw(cover)
-                  for y in range(900):
-                      g.line([(0, y), (600, y)], fill=tuple(min(255, v + y // 9) for v in color))
-                  x = 150 + n * 55
-                  g.ellipse([x - 90, 110, x + 90, 290], fill=(255, 236, 190))
-                  g.polygon([(0, 900), (0, 640), (220, 420 + n * 25), (600, 700), (600, 900)],
-                            fill=tuple(v // 2 for v in color))
-                  g.ellipse([255, 500, 345, 590], fill="white")
-                  g.rounded_rectangle([265, 585, 335, 730], 30, fill="white")
-                  cover.save(base / "cover.jpg")
+                  cover(title, n).save(base / "cover.jpg", quality=92)
                   (base / "details.json").write_text(json.dumps({
-                      "title": title, "author": "Sample", "genre": ["Adventure", "Comedy"],
+                      "title": title, "author": "Sample", "genre": ["Action", "Fantasy"],
                       "description": "A made-up comic that shows how the app looks.", "status": 1}))
                   for chapter in (1, 2, 3):
                       folder = base / f"Chapter {chapter}"
                       folder.mkdir(exist_ok=True)
-                      page = Image.new("RGB", (800, 1200), "white")
-                      p = ImageDraw.Draw(page)
-                      lines = ["Special delivery!", "Is that for me?", "Only one way to find out."]
-                      for i, line in enumerate(lines):
-                          top = 20 + i * 393
-                          p.rectangle([20, top, 780, top + 373], outline="black", width=8,
-                                      fill=tuple(min(255, v + 70 + i * 30) for v in color))
-                          who = 180 if i % 2 == 0 else 620
-                          p.ellipse([who - 60, top + 150, who + 60, top + 270], fill="white", outline="black", width=6)
-                          for eye in (who - 22, who + 22):
-                              p.ellipse([eye - 7, top + 195, eye + 7, top + 215], fill="black")
-                          p.rounded_rectangle([who - 55, top + 268, who + 55, top + 365], 25,
-                                              fill="white", outline="black", width=6)
-                          p.rounded_rectangle([150, top + 25, 650, top + 115], 40, fill="white", outline="black", width=5)
-                          p.text((400, top + 70), line, fill="black", anchor="mm", font=ImageFont.load_default(34))
-                      page.save(folder / "001.png")
+                      for number in range(3):
+                          page(title, n, STORY[(chapter - 1 + number) % 3]).save(folder / f"{number + 1:02}.jpg", quality=90)
 
           def fix_owner():
               adb("shell", f"chown -R $(stat -c %u:%g {APP}) {APP} && restorecon -R {APP}")
@@ -111,7 +244,16 @@ jobs:
 
           make_sample_comics()
           install()
+
+          # Make it look like a real phone: gesture bar and a tidy status bar
+          adb("shell", "cmd overlay enable com.android.internal.systemui.navbar.gestural || true")
+          time.sleep(5)
+          adb("shell", "settings put global sysui_demo_allowed 1")
+          for command in ("enter", "clock -e hhmm 0941", "battery -e level 100 -e plugged false",
+                          "network -e wifi show -e level 4 -e mobile hide", "notifications -e visible false"):
+              adb("shell", "am broadcast -a com.android.systemui.demo -e command " + command)
           d = u2.connect()
+          FIRST = sorted(TITLES)[0]
 
           def fresh():
               d.app_start(PKG, stop=True)
@@ -128,10 +270,10 @@ jobs:
 
           def open_source():
               fresh(); tap("Browse"); tap("Local source")
-              need(d(text="Clockwork Fox"), "the sample comics")
+              need(d(text=FIRST), "the sample comics")
 
           def details():
-              open_source(); tap("Clockwork Fox")
+              open_source(); tap(FIRST)
               need(d(textContains="Chapter 1"), "the chapter list")
 
           def reader():
@@ -139,22 +281,28 @@ jobs:
 
           def library():
               open_source()
-              for title in TITLES:
-                  if not d(text=title).exists:
+              height = d.window_size()[1]
+              for title in sorted(TITLES):
+                  if not d(text=title).exists or d(text=title).center()[1] > height * 0.85:
                       d.swipe_ext("up", scale=0.6); time.sleep(1)
                   if d(text=title).exists:
                       d(text=title).long_click(); time.sleep(2)
               fresh()
-              need(d(text="Clockwork Fox"), "comics in the library")
+              need(d(textMatches="|".join(TITLES)), "comics in the library")
 
           def more():
               fresh(); tap("More")
 
+          def scroll_tap(label):  # Settings and About sit below the fold
+              for _ in range(2):
+                  d.swipe_ext("up", scale=0.7); time.sleep(1)
+              tap(label)
+
           def appearance():
-              more(); tap("Settings"); tap("Appearance")
+              more(); scroll_tap("Settings"); tap("Appearance")
 
           def about():
-              more(); tap("About")
+              more(); scroll_tap("About")
 
           def sakura():
               d.app_stop(PKG)
@@ -163,8 +311,8 @@ jobs:
               fresh()
 
           failed = []
-          for name, action in [("01-source", open_source), ("02-title", details), ("03-reader", reader),
-                               ("04-library", library), ("05-more", more), ("06-themes", appearance),
+          for name, action in [("04-source", open_source), ("01-library", library), ("02-title", details),
+                               ("03-reader", reader), ("05-more", more), ("06-themes", appearance),
                                ("07-about", about), ("08-sakura-library", sakura)]:
               try:
                   action()
