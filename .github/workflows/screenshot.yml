@@ -146,8 +146,9 @@ jobs:
                   raise RuntimeError(f"MangaDex did not provide a cover filename for {query}")
 
               cover_url = f"https://uploads.mangadex.org/covers/{manga['id']}/{filename}"
-              display_title = title_text(attrs)
-              folder = STORE / re.sub(r"[^A-Za-z0-9_-]+", "-", display_title).strip("-")
+              # Local source shows the FOLDER NAME as the title, so both must match.
+              display_title = " ".join(re.sub(r'[\\/:*?"<>|]', " ", title_text(attrs)).split())
+              folder = STORE / display_title
               folder.mkdir(parents=True, exist_ok=True)
               download(cover_url, folder / "cover.jpg")
 
@@ -338,6 +339,7 @@ jobs:
               except Exception as error:
                   failed.append(name)
                   print("FAILED", name, repr(error))
+                  print(f"::error::{name}: {error!r}")
                   d.screenshot(str(OUT / f"debug-{name}.png"))
                   (OUT / f"debug-{name}.xml").write_text(d.dump_hierarchy(), encoding="utf-8")
           sys.exit(f"Screenshot steps failed: {failed}" if failed else 0)
