@@ -84,11 +84,24 @@ jobs:
               temp.write_bytes(raw)
               try:
                   with Image.open(temp) as image:
+                      image.load()
+                  if image.width < 100 or image.height < 100:
+                      raise RuntimeError(
+                          f"Downloaded image has invalid dimensions "
+                          f"({image.width}x{image.height}): {url}"
+                      )
+                  # Flatten transparency so palette/PNG artwork is handled consistently.
+                  if image.mode in ("P", "RGBA", "LA"):
+                      rgba = image.convert("RGBA")
+                      background = Image.new("RGB", rgba.size, "white")
+                      background.paste(rgba, mask=rgba.getchannel("A"))
+                      background.save(destination, "JPEG", quality=94, optimize=True)
+                  else:
                       image.convert("RGB").save(destination, "JPEG", quality=94, optimize=True)
               finally:
                   temp.unlink(missing_ok=True)
-              if not destination.exists() or destination.stat().st_size < 10_000:
-                  raise RuntimeError(f"Downloaded image is missing or unexpectedly small: {url}")
+              if not destination.exists() or destination.stat().st_size < 512:
+                  raise RuntimeError(f"Downloaded image is empty or corrupt after conversion: {url}")
 
           def title_text(attributes):
               names = attributes.get("title") or {}
